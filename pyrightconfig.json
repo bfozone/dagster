@@ -1,0 +1,15 @@
+{
+    "pythonVersion": "3.14",
+    "venvPath": "user-code",
+    "venv": ".venv",
+    "typeCheckingMode": "basic",
+    "reportMissingImports": true,
+    "reportMissingTypeStubs": false,
+    "reportUnknownMemberType": false,
+    "reportMissingTypeArgument": false,
+    "executionEnvironments": [
+        {
+            "root": "user-code"
+        }
+    ]
+}

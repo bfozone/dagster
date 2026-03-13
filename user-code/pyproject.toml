@@ -1,0 +1,100 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "etl-pipelines"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "dagster>=1.12,<1.13",
+    "dagster-postgres>=0.28,<0.29",
+    "dagster-docker>=0.28,<0.29",
+    "dagster-polars>=0.27,<0.28",
+    "polars>=1.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.11",
+    "basedpyright>=1.29",
+    "pytest>=8.0",
+    "pre-commit>=4.0",
+    "dagster-webserver>=1.12,<1.13",
+    "dagster-dg-cli>=1.12,<1.13",
+]
+
+# --- Dagster DG ---
+
+[tool.dg]
+directory_type = "project"
+
+[tool.dg.project]
+root_module = "etl_pipelines"
+registry_modules = [
+    "etl_pipelines.assets.*",
+]
+
+# --- Ruff ---
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+
+[tool.ruff.format]
+docstring-code-format = true
+quote-style = "double"
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "SIM",  # flake8-simplify
+    "RUF",  # ruff-specific
+    "D",    # pydocstyle (docstrings)
+    "N",    # pep8-naming
+    "C4",   # flake8-comprehensions
+    "S",    # flake8-bandit (security)
+    "PT",   # flake8-pytest-style
+    "ERA",  # eradicate (commented-out code)
+    "LOG",  # flake8-logging
+    "T20",  # flake8-print
+    "RET",  # flake8-return
+    "ARG",  # flake8-unused-arguments
+    "PIE",  # flake8-pie
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.isort]
+known-first-party = ["etl_pipelines"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = [
+    "S101",   # assert is fine in tests
+    "ARG",    # unused args common in fixtures
+    "D100",   # no module docstring needed in tests
+    "D103",   # no function docstring needed in tests
+]
+
+# --- Basedpyright ---
+
+[tool.basedpyright]
+pythonVersion = "3.14"
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "basic"
+reportMissingImports = true
+reportMissingTypeStubs = false
+reportUnknownMemberType = false
+reportMissingTypeArgument = false
+
+# --- Pytest ---
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

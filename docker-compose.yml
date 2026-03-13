@@ -1,0 +1,168 @@
+services:
+  postgresql:
+    image: postgres:16-alpine
+    container_name: dagster-postgresql
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DAGSTER_PG_USERNAME}
+      POSTGRES_PASSWORD: ${DAGSTER_PG_PASSWORD}
+      POSTGRES_DB: ${DAGSTER_PG_DB}
+      TZ: "UTC"
+      PGTZ: "UTC"
+    volumes:
+      - dagster-pg-data:/var/lib/postgresql/data
+    networks:
+      - dagster-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DAGSTER_PG_USERNAME} -d ${DAGSTER_PG_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.50"
+        reservations:
+          memory: 256M
+
+  dagster-code-location:
+    build:
+      context: ./user-code
+      dockerfile: Dockerfile
+    image: ${DAGSTER_USER_CODE_IMAGE:-dagster-user-code:latest}
+    container_name: dagster-code-location
+    restart: unless-stopped
+    environment:
+      DAGSTER_PG_USERNAME: ${DAGSTER_PG_USERNAME}
+      DAGSTER_PG_PASSWORD: ${DAGSTER_PG_PASSWORD}
+      DAGSTER_PG_DB: ${DAGSTER_PG_DB}
+      DAGSTER_PG_HOST: postgresql
+      DAGSTER_CURRENT_IMAGE: ${DAGSTER_USER_CODE_IMAGE:-dagster-user-code:latest}
+      no_proxy: "dagster-code-location,dagster-webserver,dagster-daemon,postgresql,localhost,127.0.0.1"
+      NO_PROXY: "dagster-code-location,dagster-webserver,dagster-daemon,postgresql,localhost,127.0.0.1"
+    volumes:
+      - dagster-io-data:/opt/dagster/io
+    networks:
+      - dagster-network
+    healthcheck:
+      test: ["CMD-SHELL", "dagster api grpc-health-check -p 4000"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.50"
+        reservations:
+          memory: 256M
+
+  dagster-webserver:
+    build:
+      context: ./system
+      dockerfile: Dockerfile
+    image: ${DAGSTER_SYSTEM_IMAGE:-dagster-system:latest}
+    container_name: dagster-webserver
+    restart: unless-stopped
+    group_add:
+      - "${DOCKER_GID:-989}"
+    entrypoint:
+      - dagster-webserver
+      - -h
+      - "0.0.0.0"
+      - -p
+      - "3000"
+      - -w
+      - /opt/dagster/dagster_home/workspace.yaml
+    ports:
+      - "${DAGSTER_WEBSERVER_PORT:-3000}:3000"
+    environment:
+      DAGSTER_HOME: /opt/dagster/dagster_home
+      DAGSTER_PG_USERNAME: ${DAGSTER_PG_USERNAME}
+      DAGSTER_PG_PASSWORD: ${DAGSTER_PG_PASSWORD}
+      DAGSTER_PG_DB: ${DAGSTER_PG_DB}
+      DAGSTER_PG_HOST: postgresql
+      no_proxy: "dagster-code-location,dagster-webserver,dagster-daemon,postgresql,localhost,127.0.0.1"
+      NO_PROXY: "dagster-code-location,dagster-webserver,dagster-daemon,postgresql,localhost,127.0.0.1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - dagster-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3000/server_info || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      dagster-code-location:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.50"
+        reservations:
+          memory: 256M
+
+  dagster-daemon:
+    build:
+      context: ./system
+      dockerfile: Dockerfile
+    image: ${DAGSTER_SYSTEM_IMAGE:-dagster-system:latest}
+    container_name: dagster-daemon
+    restart: unless-stopped
+    group_add:
+      - "${DOCKER_GID:-989}"
+    entrypoint:
+      - dagster-daemon
+      - run
+    environment:
+      DAGSTER_HOME: /opt/dagster/dagster_home
+      DAGSTER_PG_USERNAME: ${DAGSTER_PG_USERNAME}
+      DAGSTER_PG_PASSWORD: ${DAGSTER_PG_PASSWORD}
+      DAGSTER_PG_DB: ${DAGSTER_PG_DB}
+      DAGSTER_PG_HOST: postgresql
+      no_proxy: "dagster-code-location,dagster-webserver,dagster-daemon,postgresql,localhost,127.0.0.1"
+      NO_PROXY: "dagster-code-location,dagster-webserver,dagster-daemon,postgresql,localhost,127.0.0.1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - dagster-network
+    healthcheck:
+      test: ["CMD-SHELL", "dagster-daemon liveness-check || exit 1"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 45s
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      dagster-code-location:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.50"
+        reservations:
+          memory: 256M
+
+volumes:
+  dagster-pg-data:
+    driver: local
+  dagster-io-data:
+    driver: local
+
+networks:
+  dagster-network:
+    driver: bridge
+    name: dagster-network

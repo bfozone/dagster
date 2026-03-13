@@ -1,0 +1,57 @@
+storage:
+  postgres:
+    postgres_db:
+      hostname:
+        env: DAGSTER_PG_HOST
+      username:
+        env: DAGSTER_PG_USERNAME
+      password:
+        env: DAGSTER_PG_PASSWORD
+      db_name:
+        env: DAGSTER_PG_DB
+      port: 5432
+
+run_coordinator:
+  module: dagster.core.run_coordinator
+  class: QueuedRunCoordinator
+  config:
+    max_concurrent_runs: 10
+    dequeue_use_threads: true
+    dequeue_num_workers: 4
+
+run_launcher:
+  module: dagster_docker
+  class: DockerRunLauncher
+  config:
+    env_vars:
+      - DAGSTER_PG_USERNAME
+      - DAGSTER_PG_PASSWORD
+      - DAGSTER_PG_DB
+      - DAGSTER_PG_HOST
+      - "no_proxy=dagster-code-location,dagster-webserver,dagster-daemon,postgresql,localhost,127.0.0.1"
+      - "NO_PROXY=dagster-code-location,dagster-webserver,dagster-daemon,postgresql,localhost,127.0.0.1"
+    network: dagster-network
+    container_kwargs:
+      auto_remove: true
+      volumes:
+        - "dagster-io-data:/opt/dagster/io"
+
+scheduler:
+  module: dagster.core.scheduler
+  class: DagsterDaemonScheduler
+
+sensors:
+  use_threads: true
+  num_workers: 4
+
+telemetry:
+  enabled: false
+
+retention:
+  schedule:
+    purge_after_days: 30
+  sensor:
+    purge_after_days:
+      skipped: 7
+      failure: 30
+      success: 7
