@@ -3,6 +3,8 @@ services:
     image: postgres:16-alpine
     container_name: dagster-postgresql
     restart: unless-stopped
+    ports:
+      - "${DAGSTER_PG_PORT:-5432}:5432"
     environment:
       POSTGRES_USER: ${DAGSTER_PG_USERNAME}
       POSTGRES_PASSWORD: ${DAGSTER_PG_PASSWORD}

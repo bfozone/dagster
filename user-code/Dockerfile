@@ -21,7 +21,7 @@ FROM python:3.14-slim AS runtime
 RUN groupadd -r dagster && \
     useradd -r -g dagster -d /opt/dagster -s /sbin/nologin dagster
 
-RUN mkdir -p /opt/dagster/app && \
+RUN mkdir -p /opt/dagster/app /opt/dagster/io && \
     chown -R dagster:dagster /opt/dagster && \
     chmod -R 775 /opt/dagster
 
@@ -29,16 +29,17 @@ WORKDIR /opt/dagster/app
 
 COPY --from=builder --chown=dagster:dagster /opt/dagster/app/.venv /opt/dagster/app/.venv
 
+COPY --chown=dagster:dagster container_entrypoint.py /opt/dagster/app/container_entrypoint.py
 COPY --chown=dagster:dagster etl_pipelines/ /opt/dagster/app/etl_pipelines/
 
 ENV PATH="/opt/dagster/app/.venv/bin:$PATH" \
+    DAGSTER_IO_MANAGER_BASE_DIR=/opt/dagster/io \
     PYTHONUNBUFFERED=1
-
-USER dagster
 
 EXPOSE 4000
 
 HEALTHCHECK --interval=15s --timeout=10s --start-period=30s --retries=5 \
     CMD ["dagster", "api", "grpc-health-check", "-p", "4000"]
 
+ENTRYPOINT ["python", "/opt/dagster/app/container_entrypoint.py"]
 CMD ["dagster", "api", "grpc", "-h", "0.0.0.0", "-p", "4000", "-m", "etl_pipelines.definitions"]

@@ -62,6 +62,8 @@ open http://localhost:3000
 | `make test` | Run tests with pytest |
 | `make lint` | Check code with ruff |
 | `make format` | Auto-format code with ruff |
+| `make typecheck` | Run basedpyright against `etl_pipelines` |
+| `make dev` | Run the local Dagster dev server with `.env` loaded |
 | `make lock` | Regenerate uv.lock after changing dependencies |
 | `make shell` | Shell into the code-location container |
 | `make clean` | Stop and **delete all volumes** (fresh start) |
@@ -78,7 +80,9 @@ open http://localhost:3000
 │   └── workspace.yaml         # Code location pointer
 └── user-code/
     ├── Dockerfile             # Code location + run container image
+    ├── container_entrypoint.py # Repairs volume permissions before dropping privileges
     ├── pyproject.toml         # Python dependencies (managed with uv)
+    ├── tests/                 # Integration and unit tests
     ├── uv.lock                # Deterministic lockfile
     └── etl_pipelines/
         ├── definitions.py     # Dagster Definitions entry point
@@ -95,7 +99,7 @@ open http://localhost:3000
 
 - **Two Docker images**: `dagster-system` (webserver/daemon) and `dagster-user-code` (code-location/runs). Deploy pipeline code independently of infrastructure.
 - **DockerRunLauncher**: Each run gets its own isolated container. No resource contention between runs.
-- **PolarsParquetIOManager**: Assets return Polars DataFrames, automatically serialized to Parquet on a shared volume.
+- **PolarsParquetIOManager**: Assets return Polars DataFrames, automatically serialized to Parquet on a shared volume in Docker and to `user-code/.dagster/io` during local development.
 - **Daily partitions**: All assets are partitioned by date. Backfill specific dates from the UI.
 - **uv**: Fast dependency management with deterministic lockfile. `--frozen` flag in Docker ensures builds fail if lockfile is stale.
 - **Non-root containers**: All Dockerfiles use a `dagster` user with group-writable dirs (`chmod 775`) for OpenShift compatibility.
@@ -145,14 +149,14 @@ make up              # rebuild with new dep
 
 ```bash
 make sync                              # install deps locally
-cd user-code && uv run dagster dev     # run Dagster dev server
+make dev                               # load .env, then run Dagster dev locally
 ```
 
 ## Tech Stack
 
 | Component | Version |
 |---|---|
-| Python | 3.13 |
+| Python | 3.14 |
 | Dagster | 1.12.x |
 | Polars | 1.x |
 | PostgreSQL | 16 (Alpine) |

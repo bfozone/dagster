@@ -28,6 +28,7 @@ run_launcher:
       - DAGSTER_PG_PASSWORD
       - DAGSTER_PG_DB
       - DAGSTER_PG_HOST
+      - "DAGSTER_IO_MANAGER_BASE_DIR=/opt/dagster/io"
       - "no_proxy=dagster-code-location,dagster-webserver,dagster-daemon,postgresql,localhost,127.0.0.1"
       - "NO_PROXY=dagster-code-location,dagster-webserver,dagster-daemon,postgresql,localhost,127.0.0.1"
     network: dagster-network

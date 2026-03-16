@@ -1,5 +1,7 @@
 """Database resource for connecting to PostgreSQL."""
 
+from urllib.parse import quote
+
 import dagster as dg
 
 
@@ -15,7 +17,7 @@ class DatabaseResource(dg.ConfigurableResource):
     """
 
     host: str
-    port: int
+    port: int = 5432
     username: str
     password: str
     db_name: str
@@ -27,6 +29,11 @@ class DatabaseResource(dg.ConfigurableResource):
         Returns:
             A postgresql:// URI suitable for SQLAlchemy or Polars.
         """
+        encoded_username = quote(self.username, safe="")
+        encoded_password = quote(self.password, safe="")
+        encoded_db_name = quote(self.db_name, safe="")
         return (
-            f"postgresql://{self.username}:{self.password}@{self.host}:{self.port}/{self.db_name}"
+            "postgresql://"
+            f"{encoded_username}:{encoded_password}@"
+            f"{self.host}:{self.port}/{encoded_db_name}"
         )

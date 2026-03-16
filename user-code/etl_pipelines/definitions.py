@@ -19,11 +19,10 @@ defs = dg.Definitions(
     schedules=[daily_etl_schedule],
     resources={
         "io_manager": PolarsParquetIOManager(
-            base_dir="/opt/dagster/io",
+            base_dir=dg.EnvVar("DAGSTER_IO_MANAGER_BASE_DIR"),
         ),
         "database": DatabaseResource(
             host=dg.EnvVar("DAGSTER_PG_HOST"),
-            port=5432,
             username=dg.EnvVar("DAGSTER_PG_USERNAME"),
             password=dg.EnvVar("DAGSTER_PG_PASSWORD"),
             db_name=dg.EnvVar("DAGSTER_PG_DB"),

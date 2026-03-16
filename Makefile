@@ -1,4 +1,4 @@
-.PHONY: build up down restart logs ps test lint format typecheck check lock clean
+.PHONY: build up down restart logs ps test lint format typecheck check lock clean dev
 
 # --- Docker Compose ---
 
@@ -28,6 +28,9 @@ ps:
 
 sync:
 	cd user-code && uv sync
+
+dev:
+	set -a && . ./.env && set +a && cd user-code && uv run dagster dev -m etl_pipelines.definitions
 
 test:
 	cd user-code && uv run pytest -v
