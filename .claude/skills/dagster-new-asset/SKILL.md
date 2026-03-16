@@ -22,7 +22,8 @@ Every asset MUST include all of these. Do not skip any:
     owners=["team:data-eng"],
     tags={"domain": "<domain>"},            # e.g. "orders", "customers"
     metadata={"dagster/column_schema": <SCHEMA>},
-    retry_policy=dg.RetryPolicy(max_retries=3, delay=10),  # for ingestion assets that hit external systems
+    retry_policy=dg.RetryPolicy(max_retries=3, delay=10, backoff=dg.Backoff.EXPONENTIAL, jitter=dg.Jitter.PLUS_MINUS),  # for ingestion assets
+    code_version="1",                          # increment when asset logic changes to avoid redundant computation
     check_specs=[
         dg.AssetCheckSpec(name="<check_name>", asset="<asset_name>", blocking=True),
     ],
@@ -89,7 +90,7 @@ def my_asset(context: dg.AssetExecutionContext, database: DatabaseResource):
 ## What NOT to do
 
 - Do not use `return df` — always `yield dg.Output(df, metadata=...)`
-- Do not use standalone `@dg.asset_check` — use inline `check_specs` + `yield AssetCheckResult`
+- Do not use standalone `@dg.asset_check` — use inline `check_specs` + `yield AssetCheckResult`. In this project's DockerRunLauncher setup, standalone checks on partitioned assets fail with `FileNotFoundError` because they run as separate steps without access to the DataFrame
 - Do not use `os.getenv()` for config — use `dg.EnvVar()` on resources
 - Do not hardcode connection strings or credentials in asset code
 - Do not skip `owners`, `tags`, or `dagster/column_schema` — they are required

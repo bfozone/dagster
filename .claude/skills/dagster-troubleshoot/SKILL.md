@@ -89,6 +89,67 @@ Match the error against these known patterns. If $ARGUMENTS is provided, start b
 
 **Fix**: Use `docker volume ls` to find the actual volume name. Update `dagster.yaml` `container_kwargs.volumes` to match, OR set a fixed network name in `docker-compose.yml` (as this project does with `name: dagster-network`).
 
+### 9. Run stuck in `STARTED` state — never completes or fails (zombie run)
+
+**Cause**: The Docker run container crashed (OOM, Docker daemon restart, network failure) without reporting status back to Dagster. The daemon doesn't know the container is gone, so the run stays in `STARTED` forever.
+
+**How to detect**:
+- Run has been in `STARTED` for much longer than expected
+- `docker ps` shows no container for the run
+- No new log entries for the run in the UI
+
+**Fix**: Enable `run_monitoring` in `system/dagster.yaml` — it polls for runs in `STARTED` state whose containers have disappeared, and marks them as failed (or retries them if `run_retries` is enabled):
+
+```yaml
+run_monitoring:
+  enabled: true
+  start_timeout_seconds: 180
+  cancel_timeout_seconds: 180
+  max_resume_run_attempts: 3
+  poll_interval_seconds: 120
+
+run_retries:
+  enabled: true
+  max_retries: 1
+```
+
+Without `run_monitoring`, you must manually terminate zombie runs via the UI or `dagster run terminate <run_id>`.
+
+### 10. Run fails and is not retried automatically
+
+**Cause**: `run_retries` is not enabled in `dagster.yaml`. By default, Dagster does not retry failed runs (`max_retries: 0`). This is different from `RetryPolicy` on assets, which retries *steps within* a single run container.
+
+**When run-level retries help**:
+- Container OOM killed
+- Transient Docker/network errors
+- PostgreSQL connection lost mid-run
+
+**When run-level retries do NOT help**:
+- Bad data causing consistent failures (will fail again)
+- Missing env vars (will fail again)
+- Code bugs (will fail again)
+
+**Fix**: Add to `system/dagster.yaml`:
+
+```yaml
+run_retries:
+  enabled: true
+  max_retries: 1  # keep low to avoid retrying bad data
+```
+
+For conditional retries within asset code, use `RetryRequested`:
+
+```python
+from dagster import RetryRequested
+
+try:
+    result = api_client.fetch(...)
+except TimeoutError as e:
+    raise RetryRequested(max_retries=2, seconds_to_wait=30) from e
+except AuthenticationError:
+    raise  # don't retry auth failures
+```
+
 ## General debugging steps
 
 1. **Check all service health**: `make ps`

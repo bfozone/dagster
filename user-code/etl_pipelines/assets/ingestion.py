@@ -9,7 +9,12 @@ from etl_pipelines.resources.database import DatabaseResource
 
 daily_partitions = dg.DailyPartitionsDefinition(start_date="2024-01-01")
 
-_ingestion_retry_policy = dg.RetryPolicy(max_retries=3, delay=10)
+_ingestion_retry_policy = dg.RetryPolicy(
+    max_retries=3,
+    delay=10,
+    backoff=dg.Backoff.EXPONENTIAL,
+    jitter=dg.Jitter.PLUS_MINUS,
+)
 
 ORDERS_SCHEMA = dg.TableSchema(
     columns=[

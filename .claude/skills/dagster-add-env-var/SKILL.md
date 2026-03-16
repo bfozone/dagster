@@ -59,9 +59,9 @@ Only needed if the webserver or daemon process itself uses the variable (not com
 
 ## How `dg.EnvVar()` resolution works
 
-Per Dagster docs: `EnvVar` defers evaluation to **run launch time**, not code-location load time. This means:
-- The code-location process resolves `EnvVar` when the gRPC server loads definitions (needs the var in its environment)
-- Each run container resolves `EnvVar` at step execution time (needs the var via `dagster.yaml` `env_vars`)
+`EnvVar` resolves in the process that constructs the resource, not at a single fixed point:
+- **Code-location process**: resolves when the gRPC server constructs `Definitions` at startup (needs the var in its container environment)
+- **Run containers**: resolves at step execution time when the resource is initialized (needs the var via `dagster.yaml` `env_vars`)
 - `os.getenv()` resolves at Python import time — avoid this for Dagster config
 
 ## After adding

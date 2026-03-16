@@ -45,6 +45,17 @@ sensors:
   use_threads: true
   num_workers: 4
 
+run_retries:
+  enabled: true
+  max_retries: 1
+
+run_monitoring:
+  enabled: true
+  start_timeout_seconds: 180
+  cancel_timeout_seconds: 180
+  max_resume_run_attempts: 3
+  poll_interval_seconds: 120
+
 telemetry:
   enabled: false
 

@@ -58,6 +58,9 @@ For every `@dg.asset`:
 - [ ] `no_proxy` / `NO_PROXY` set on all services and run containers
 - [ ] Run containers have the IO data volume mounted
 - [ ] Non-root user with `chmod 775` for OpenShift compatibility
+- [ ] `run_retries` enabled in `dagster.yaml` (protects against container crashes)
+- [ ] `run_monitoring` enabled in `dagster.yaml` (detects zombie runs from crashed containers)
+- [ ] Ingestion retry policies use `Backoff.EXPONENTIAL` + `Jitter.PLUS_MINUS` (prevents thundering herd on external systems)
 
 ## Definitions checklist
 
